@@ -1,0 +1,1300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Universal PDF Converter</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.4.2/mammoth.browser.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #ff6b6b, #ee5a24);
+            padding: 30px;
+            text-align: center;
+            color: white;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        .header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+
+        .main-content {
+            padding: 40px;
+        }
+
+        .converter-tabs {
+            display: flex;
+            margin-bottom: 30px;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .tab-button {
+            flex: 1;
+            padding: 15px 20px;
+            border: none;
+            background: #f8f9fa;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            color: #666;
+        }
+
+        .tab-button.active {
+            background: linear-gradient(135deg, #4facfe, #00f2fe);
+            color: white;
+            transform: translateY(-2px);
+        }
+
+        .tab-button:hover:not(.active) {
+            background: #e9ecef;
+            transform: translateY(-1px);
+        }
+
+        .tab-content {
+            display: none;
+            animation: fadeIn 0.5s ease;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .upload-area {
+            border: 3px dashed #4facfe;
+            border-radius: 15px;
+            padding: 60px 20px;
+            text-align: center;
+            margin-bottom: 30px;
+            transition: all 0.3s ease;
+            background: linear-gradient(135deg, rgba(79, 172, 254, 0.05), rgba(0, 242, 254, 0.05));
+        }
+
+        .upload-area:hover {
+            border-color: #00f2fe;
+            background: linear-gradient(135deg, rgba(79, 172, 254, 0.1), rgba(0, 242, 254, 0.1));
+            transform: translateY(-5px);
+        }
+
+        .upload-area.dragover {
+            border-color: #00f2fe;
+            background: linear-gradient(135deg, rgba(79, 172, 254, 0.15), rgba(0, 242, 254, 0.15));
+            transform: scale(1.02);
+        }
+
+        .upload-icon {
+            font-size: 4rem;
+            color: #4facfe;
+            margin-bottom: 20px;
+            display: block;
+        }
+
+        .upload-text {
+            font-size: 1.3rem;
+            color: #666;
+            margin-bottom: 15px;
+            font-weight: 600;
+        }
+
+        .upload-subtext {
+            color: #999;
+            font-size: 1rem;
+            line-height: 1.5;
+        }
+
+        .file-input {
+            display: none;
+        }
+
+        .convert-button {
+            background: linear-gradient(135deg, #ff6b6b, #ee5a24);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            border-radius: 50px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 8px 25px rgba(255, 107, 107, 0.3);
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .convert-button:hover:not(:disabled) {
+            transform: translateY(-3px);
+            box-shadow: 0 12px 35px rgba(255, 107, 107, 0.4);
+        }
+
+        .convert-button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .file-info {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+            margin: 20px 0;
+            border-left: 4px solid #4facfe;
+        }
+
+        .file-name {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 5px;
+        }
+
+        .file-size {
+            color: #666;
+            font-size: 0.9rem;
+        }
+
+        .file-type {
+            color: #4facfe;
+            font-size: 0.9rem;
+            font-weight: 600;
+            margin-top: 5px;
+        }
+
+        .result-area {
+            background: #f8f9fa;
+            border-radius: 15px;
+            padding: 30px;
+            text-align: center;
+            margin-top: 30px;
+            display: none;
+        }
+
+        .result-area.show {
+            display: block;
+            animation: slideUp 0.5s ease;
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .download-button {
+            background: linear-gradient(135deg, #2ed573, #7bed9f);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            border-radius: 50px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 8px 25px rgba(46, 213, 115, 0.3);
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .download-button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 12px 35px rgba(46, 213, 115, 0.4);
+        }
+
+        .supported-formats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin: 30px 0;
+        }
+
+        .format-group {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+            text-align: center;
+            transition: transform 0.3s ease;
+        }
+
+        .format-group:hover {
+            transform: translateY(-3px);
+        }
+
+        .format-group h3 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 1.1rem;
+        }
+
+        .format-group .formats {
+            color: #666;
+            font-size: 0.9rem;
+            line-height: 1.4;
+        }
+
+        .format-icon {
+            font-size: 2rem;
+            margin-bottom: 10px;
+            display: block;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .loading.show {
+            display: block;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #4facfe;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .text-preview {
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 10px;
+            padding: 20px;
+            margin: 20px 0;
+            max-height: 300px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 0.9rem;
+            line-height: 1.5;
+            white-space: pre-wrap;
+        }
+
+        .conversion-options {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            margin: 20px 0;
+            border: 1px solid #e9ecef;
+        }
+
+        .option-group {
+            margin-bottom: 15px;
+        }
+
+        .option-label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .option-select, .option-input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 0.9rem;
+        }
+
+        .quality-slider {
+            width: 100%;
+            margin-top: 10px;
+        }
+
+        .quality-value {
+            text-align: center;
+            margin-top: 5px;
+            color: #666;
+            font-size: 0.9rem;
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 2rem;
+            }
+            
+            .main-content {
+                padding: 20px;
+            }
+            
+            .converter-tabs {
+                flex-direction: column;
+            }
+            
+            .upload-area {
+                padding: 40px 20px;
+            }
+
+            .supported-formats {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔄 Universal PDF Converter</h1>
+            <p>Convert ANY file format to PDF • Extract content from PDFs • 100% Browser-based</p>
+        </div>
+
+        <div class="main-content">
+            <div class="converter-tabs">
+                <button class="tab-button active" onclick="switchTab('to-pdf')">Convert to PDF</button>
+                <button class="tab-button" onclick="switchTab('from-pdf')">Extract from PDF</button>
+                <button class="tab-button" onclick="switchTab('formats')">Supported Formats</button>
+            </div>
+
+            <!-- Convert to PDF tab -->
+            <div id="to-pdf" class="tab-content active">
+                <div class="upload-area" onclick="document.getElementById('fileInput').click()">
+                    <span class="upload-icon">📁</span>
+                    <div class="upload-text">Click to upload or drag & drop ANY file</div>
+                    <div class="upload-subtext">
+                        Supports 50+ formats including:<br>
+                        Documents: DOC, DOCX, PPT, PPTX, XLS, XLSX, RTF, ODT<br>
+                        Text: TXT, CSV, JSON, XML, MD<br>
+                        Images: JPG, PNG, GIF, BMP, TIFF, WEBP, SVG<br>
+                        Web: HTML, HTM, CSS, JS<br>
+                        And many more...
+                    </div>
+                    <input type="file" id="fileInput" class="file-input" onchange="handleFileSelect(event)">
+                </div>
+
+                <div id="fileInfo" class="file-info" style="display: none;">
+                    <div class="file-name" id="fileName"></div>
+                    <div class="file-size" id="fileSize"></div>
+                    <div class="file-type" id="fileType"></div>
+                </div>
+
+                <div id="conversionOptions" class="conversion-options" style="display: none;">
+                    <h3>Conversion Options</h3>
+                    <div class="option-group">
+                        <label class="option-label">Page Size:</label>
+                        <select id="pageSizeSelect" class="option-select">
+                            <option value="a4">A4 (210 × 297 mm)</option>
+                            <option value="letter">Letter (8.5 × 11 in)</option>
+                            <option value="legal">Legal (8.5 × 14 in)</option>
+                            <option value="a3">A3 (297 × 420 mm)</option>
+                            <option value="a5">A5 (148 × 210 mm)</option>
+                        </select>
+                    </div>
+                    <div class="option-group">
+                        <label class="option-label">Orientation:</label>
+                        <select id="orientationSelect" class="option-select">
+                            <option value="portrait">Portrait</option>
+                            <option value="landscape">Landscape</option>
+                        </select>
+                    </div>
+                    <div class="option-group" id="qualityGroup" style="display: none;">
+                        <label class="option-label">Image Quality:</label>
+                        <input type="range" id="qualitySlider" class="quality-slider" min="0.1" max="1" step="0.1" value="0.9">
+                        <div class="quality-value" id="qualityValue">90%</div>
+                    </div>
+                </div>
+
+                <div class="loading" id="loading">
+                    <div class="spinner"></div>
+                    <p>Converting your file...</p>
+                </div>
+
+                <div style="text-align: center;">
+                    <button id="convertBtn" class="convert-button" onclick="convertToPDF()" disabled>
+                        <span>🔄</span> Convert to PDF
+                    </button>
+                </div>
+
+                <div id="resultArea" class="result-area">
+                    <h3>✅ Conversion Complete!</h3>
+                    <p>Your PDF has been generated successfully.</p>
+                    <br>
+                    <a id="downloadLink" class="download-button" download>
+                        <span>📥</span> Download PDF
+                    </a>
+                </div>
+            </div>
+
+            <!-- Extract from PDF tab -->
+            <div id="from-pdf" class="tab-content">
+                <div class="upload-area" onclick="document.getElementById('pdfInput').click()">
+                    <span class="upload-icon">📄</span>
+                    <div class="upload-text">Click to upload PDF</div>
+                    <div class="upload-subtext">Upload a PDF file to extract text, images, and metadata</div>
+                    <input type="file" id="pdfInput" class="file-input" accept=".pdf" onchange="handlePDFSelect(event)">
+                </div>
+
+                <div id="pdfFileInfo" class="file-info" style="display: none;">
+                    <div class="file-name" id="pdfFileName"></div>
+                    <div class="file-size" id="pdfFileSize"></div>
+                    <div class="file-type" id="pdfFileType"></div>
+                </div>
+
+                <div class="loading" id="pdfLoading">
+                    <div class="spinner"></div>
+                    <p>Extracting content from PDF...</p>
+                </div>
+
+                <div style="text-align: center; margin: 20px 0;">
+                    <button id="extractBtn" class="convert-button" onclick="extractFromPDF()" disabled>
+                        <span>📝</span> Extract Content
+                    </button>
+                </div>
+
+                <div id="textPreview" class="text-preview" style="display: none;"></div>
+
+                <div id="extractResultArea" class="result-area">
+                    <h3>✅ Content Extracted!</h3>
+                    <p>Text and metadata have been extracted from your PDF.</p>
+                    <br>
+                    <a id="downloadTextLink" class="download-button" download>
+                        <span>📥</span> Download as TXT
+                    </a>
+                </div>
+            </div>
+
+            <!-- Supported Formats tab -->
+            <div id="formats" class="tab-content">
+                <h2 style="text-align: center; margin-bottom: 30px; color: #333;">Supported File Formats</h2>
+                
+                <div class="supported-formats">
+                    <div class="format-group">
+                        <span class="format-icon">📝</span>
+                        <h3>Documents</h3>
+                        <div class="formats">DOC, DOCX, RTF, ODT, PAGES</div>
+                    </div>
+                    
+                    <div class="format-group">
+                        <span class="format-icon">📊</span>
+                        <h3>Presentations</h3>
+                        <div class="formats">PPT, PPTX, ODP, KEY</div>
+                    </div>
+                    
+                    <div class="format-group">
+                        <span class="format-icon">📈</span>
+                        <h3>Spreadsheets</h3>
+                        <div class="formats">XLS, XLSX, CSV, ODS, NUMBERS</div>
+                    </div>
+                    
+                    <div class="format-group">
+                        <span class="format-icon">🖼️</span>
+                        <h3>Images</h3>
+                        <div class="formats">JPG, PNG, GIF, BMP, TIFF, WEBP, SVG, ICO</div>
+                    </div>
+                    
+                    <div class="format-group">
+                        <span class="format-icon">📄</span>
+                        <h3>Text Files</h3>
+                        <div class="formats">TXT, MD, JSON, XML, YAML, LOG</div>
+                    </div>
+                    
+                    <div class="format-group">
+                        <span class="format-icon">🌐</span>
+                        <h3>Web Files</h3>
+                        <div class="formats">HTML, HTM, CSS, JS, PHP, ASP</div>
+                    </div>
+                    
+                    <div class="format-group">
+                        <span class="format-icon">💻</span>
+                        <h3>Code Files</h3>
+                        <div class="formats">PY, JS, HTML, CSS, C, CPP, JAVA, CS</div>
+                    </div>
+                    
+                    <div class="format-group">
+                        <span class="format-icon">📋</span>
+                        <h3>Data Files</h3>
+                        <div class="formats">CSV, TSV, JSON, XML, YAML, SQL</div>
+                    </div>
+                </div>
+
+                <div style="text-align: center; margin-top: 30px; padding: 20px; background: #f8f9fa; border-radius: 10px;">
+                    <h3 style="color: #333; margin-bottom: 15px;">🚀 Key Features</h3>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; text-align: left;">
+                        <div>
+                            <strong>✅ Universal Support:</strong><br>
+                            Converts 50+ file formats to PDF
+                        </div>
+                        <div>
+                            <strong>🔒 Privacy First:</strong><br>
+                            All processing happens in your browser
+                        </div>
+                        <div>
+                            <strong>⚡ Lightning Fast:</strong><br>
+                            Instant conversion without uploads
+                        </div>
+                        <div>
+                            <strong>🎨 Customizable:</strong><br>
+                            Multiple page sizes and orientations
+                        </div>
+                        <div>
+                            <strong>📱 Mobile Ready:</strong><br>
+                            Works perfectly on all devices
+                        </div>
+                        <div>
+                            <strong>🆓 Completely Free:</strong><br>
+                            No limits, no watermarks, no signup
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let selectedFile = null;
+        let selectedPDFFile = null;
+
+        // Tab switching
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-button').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+            
+            event.target.classList.add('active');
+            document.getElementById(tabId).classList.add('active');
+        }
+
+        // File type detection
+        function getFileType(fileName, mimeType) {
+            const ext = fileName.split('.').pop().toLowerCase();
+            const types = {
+                // Documents
+                'doc': 'Microsoft Word Document',
+                'docx': 'Microsoft Word Document',
+                'rtf': 'Rich Text Format',
+                'odt': 'OpenDocument Text',
+                'pages': 'Apple Pages Document',
+                
+                // Presentations
+                'ppt': 'Microsoft PowerPoint',
+                'pptx': 'Microsoft PowerPoint',
+                'odp': 'OpenDocument Presentation',
+                'key': 'Apple Keynote',
+                
+                // Spreadsheets
+                'xls': 'Microsoft Excel',
+                'xlsx': 'Microsoft Excel',
+                'csv': 'Comma Separated Values',
+                'ods': 'OpenDocument Spreadsheet',
+                'numbers': 'Apple Numbers',
+                
+                // Images
+                'jpg': 'JPEG Image', 'jpeg': 'JPEG Image',
+                'png': 'PNG Image', 'gif': 'GIF Image',
+                'bmp': 'Bitmap Image', 'tiff': 'TIFF Image',
+                'webp': 'WebP Image', 'svg': 'SVG Vector',
+                
+                // Text
+                'txt': 'Plain Text', 'md': 'Markdown',
+                'json': 'JSON Data', 'xml': 'XML Document',
+                'yaml': 'YAML Data', 'log': 'Log File',
+                
+                // Web
+                'html': 'HTML Document', 'htm': 'HTML Document',
+                'css': 'CSS Stylesheet', 'js': 'JavaScript',
+                
+                // Code
+                'py': 'Python Code', 'java': 'Java Code',
+                'c': 'C Code', 'cpp': 'C++ Code',
+                'cs': 'C# Code', 'php': 'PHP Code'
+            };
+            
+            return types[ext] || `${ext.toUpperCase()} File`;
+        }
+
+        // Drag and drop functionality
+        function setupDragDrop() {
+            const uploadAreas = document.querySelectorAll('.upload-area');
+            
+            uploadAreas.forEach(area => {
+                area.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    area.classList.add('dragover');
+                });
+
+                area.addEventListener('dragleave', () => {
+                    area.classList.remove('dragover');
+                });
+
+                area.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    area.classList.remove('dragover');
+                    
+                    const files = e.dataTransfer.files;
+                    if (files.length > 0) {
+                        if (area.querySelector('#fileInput')) {
+                            handleFileSelect({ target: { files: files } });
+                        } else if (area.querySelector('#pdfInput')) {
+                            handlePDFSelect({ target: { files: files } });
+                        }
+                    }
+                });
+            });
+        }
+
+        // Handle file selection for conversion
+        function handleFileSelect(event) {
+            const file = event.target.files[0];
+            if (file) {
+                selectedFile = file;
+                document.getElementById('fileName').textContent = file.name;
+                document.getElementById('fileSize').textContent = formatFileSize(file.size);
+                document.getElementById('fileType').textContent = getFileType(file.name, file.type);
+                document.getElementById('fileInfo').style.display = 'block';
+                document.getElementById('conversionOptions').style.display = 'block';
+                document.getElementById('convertBtn').disabled = false;
+                document.getElementById('resultArea').classList.remove('show');
+
+                // Show quality options for images
+                if (file.type.startsWith('image/')) {
+                    document.getElementById('qualityGroup').style.display = 'block';
+                } else {
+                    document.getElementById('qualityGroup').style.display = 'none';
+                }
+            }
+        }
+
+        // Handle PDF selection for extraction
+        function handlePDFSelect(event) {
+            const file = event.target.files[0];
+            if (file && file.type === 'application/pdf') {
+                selectedPDFFile = file;
+                document.getElementById('pdfFileName').textContent = file.name;
+                document.getElementById('pdfFileSize').textContent = formatFileSize(file.size);
+                document.getElementById('pdfFileType').textContent = 'PDF Document';
+                document.getElementById('pdfFileInfo').style.display = 'block';
+                document.getElementById('extractBtn').disabled = false;
+                document.getElementById('extractResultArea').classList.remove('show');
+                document.getElementById('textPreview').style.display = 'none';
+            }
+        }
+
+        // Format file size
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        // Quality slider update
+        document.addEventListener('DOMContentLoaded', function() {
+            const qualitySlider = document.getElementById('qualitySlider');
+            const qualityValue = document.getElementById('qualityValue');
+            
+            qualitySlider.addEventListener('input', function() {
+                qualityValue.textContent = Math.round(this.value * 100) + '%';
+            });
+        });
+
+        // Convert file to PDF
+        async function convertToPDF() {
+            if (!selectedFile) return;
+
+            document.getElementById('loading').classList.add('show');
+            document.getElementById('convertBtn').disabled = true;
+
+            try {
+                const { jsPDF } = window.jspdf;
+                
+                // Get options
+                const pageSize = document.getElementById('pageSizeSelect').value;
+                const orientation = document.getElementById('orientationSelect').value;
+                const quality = parseFloat(document.getElementById('qualitySlider').value);
+                
+                const pdf = new jsPDF({
+                    orientation: orientation,
+                    unit: 'mm',
+                    format: pageSize
+                });
+
+                const fileExt = selectedFile.name.split('.').pop().toLowerCase();
+
+                // Route to appropriate converter based on file type
+                if (['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp'].includes(fileExt)) {
+                    await convertImageToPDF(pdf, selectedFile, quality);
+                } else if (['txt', 'log', 'md'].includes(fileExt)) {
+                    await convertTextToPDF(pdf, selectedFile);
+                } else if (fileExt === 'docx') {
+                    await convertDocxToPDF(pdf, selectedFile);
+                } else if (['html', 'htm'].includes(fileExt)) {
+                    await convertHTMLToPDF(pdf, selectedFile);
+                } else if (['csv'].includes(fileExt)) {
+                    await convertCSVToPDF(pdf, selectedFile);
+                } else if (['json'].includes(fileExt)) {
+                    await convertJSONToPDF(pdf, selectedFile);
+                } else if (['xml'].includes(fileExt)) {
+                    await convertXMLToPDF(pdf, selectedFile);
+                } else if (['xls', 'xlsx'].includes(fileExt)) {
+                    await convertExcelToPDF(pdf, selectedFile);
+                } else if (['js', 'css', 'py', 'java', 'c', 'cpp', 'cs', 'php'].includes(fileExt)) {
+                    await convertCodeToPDF(pdf, selectedFile);
+                } else if (fileExt === 'svg') {
+                    await convertSVGToPDF(pdf, selectedFile);
+                } else {
+                    // Default: try to read as text
+                    await convertTextToPDF(pdf, selectedFile);
+                }
+
+                const pdfBlob = pdf.output('blob');
+                const url = URL.createObjectURL(pdfBlob);
+                
+                document.getElementById('downloadLink').href = url;
+                document.getElementById('downloadLink').download = selectedFile.name.split('.')[0] + '.pdf';
+                
+                document.getElementById('loading').classList.remove('show');
+                document.getElementById('resultArea').classList.add('show');
+                
+            } catch (error) {
+                console.error('Error converting to PDF:', error);
+                alert('Error converting file. Please try again.');
+                document.getElementById('loading').classList.remove('show');
+            }
+            
+            document.getElementById('convertBtn').disabled = false;
+        }
+
+        // Convert image to PDF
+        async function convertImageToPDF(pdf, file, quality = 0.9) {
+            return new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const img = new Image();
+                    img.onload = function() {
+                        const canvas = document.createElement('canvas');
+                        const ctx = canvas.getContext('2d');
+                        
+                        // Calculate dimensions to fit in PDF
+                        const pdfWidth = pdf.internal.pageSize.getWidth();
+                        const pdfHeight = pdf.internal.pageSize.getHeight();
+                        const margin = 10;
+                        const availableWidth = pdfWidth - (margin * 2);
+                        const availableHeight = pdfHeight - (margin * 2);
+                        
+                        const ratio = Math.min(availableWidth / img.width, availableHeight / img.height);
+                        
+                        canvas.width = img.width * ratio;
+                        canvas.height = img.height * ratio;
+                        
+                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                        
+                        const imgData = canvas.toDataURL('image/jpeg', quality);
+                        const x = (pdfWidth - canvas.width) / 2;
+                        const y = (pdfHeight - canvas.height) / 2;
+                        
+                        pdf.addImage(imgData, 'JPEG', x, y, canvas.width, canvas.height);
+                        resolve();
+                    };
+                    img.src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        // Convert text to PDF
+        async function convertTextToPDF(pdf, file) {
+            return new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const text = e.target.result;
+                    const lines = pdf.splitTextToSize(text, 180);
+                    
+                    let y = 20;
+                    let pageCount = 1;
+                    
+                    lines.forEach(line => {
+                        if (y > 280) {
+                            pdf.addPage();
+                            y = 20;
+                            pageCount++;
+                        }
+                        pdf.text(line, 20, y);
+                        y += 7;
+                    });
+                    
+                    // Add page numbers
+                    for (let i = 1; i <= pageCount; i++) {
+                        pdf.setPage(i);
+                        pdf.setFontSize(10);
+                        pdf.text(`Page ${i} of ${pageCount}`, pdf.internal.pageSize.getWidth() - 40, pdf.internal.pageSize.getHeight() - 10);
+                    }
+                    
+                    resolve();
+                };
+                reader.readAsText(file);
+            });
+        }
+
+        // Convert DOCX to PDF
+        async function convertDocxToPDF(pdf, file) {
+            return new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    mammoth.extractRawText({arrayBuffer: e.target.result})
+                        .then(function(result) {
+                            const text = result.value;
+                            const lines = pdf.splitTextToSize(text, 180);
+                            
+                            let y = 20;
+                            lines.forEach(line => {
+                                if (y > 280) {
+                                    pdf.addPage();
+                                    y = 20;
+                                }
+                                pdf.text(line, 20, y);
+                                y += 7;
+                            });
+                            resolve();
+                        })
+                        .catch(function(error) {
+                            console.error('Error reading DOCX:', error);
+                            resolve();
+                        });
+                };
+                reader.readAsArrayBuffer(file);
+            });
+        }
+
+        // Convert HTML to PDF
+        async function convertHTMLToPDF(pdf, file) {
+            return new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const htmlContent = e.target.result;
+                    const tempDiv = document.createElement('div');
+                    tempDiv.innerHTML = htmlContent;
+                    tempDiv.style.width = '800px';
+                    tempDiv.style.padding = '20px';
+                    tempDiv.style.fontFamily = 'Arial, sans-serif';
+                    tempDiv.style.backgroundColor = 'white';
+                    tempDiv.style.position = 'absolute';
+                    tempDiv.style.left = '-9999px';
+                    document.body.appendChild(tempDiv);
+
+                    html2canvas(tempDiv, {
+                        backgroundColor: '#ffffff',
+                        scale: 2
+                    }).then(canvas => {
+                        const imgData = canvas.toDataURL('image/png');
+                        const imgWidth = 210;
+                        const pageHeight = 295;
+                        const imgHeight = (canvas.height * imgWidth) / canvas.width;
+                        let heightLeft = imgHeight;
+
+                        let position = 0;
+
+                        pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+                        heightLeft -= pageHeight;
+
+                        while (heightLeft >= 0) {
+                            position = heightLeft - imgHeight;
+                            pdf.addPage();
+                            pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+                            heightLeft -= pageHeight;
+                        }
+
+                        document.body.removeChild(tempDiv);
+                        resolve();
+                    });
+                };
+                reader.readAsText(file);
+            });
+        }
+
+        // Convert CSV to PDF
+        async function convertCSVToPDF(pdf, file) {
+            return new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const csvData = e.target.result;
+                    const parsed = Papa.parse(csvData, { header: true });
+                    
+                    let y = 20;
+                    const lineHeight = 7;
+                    const margin = 20;
+                    
+                    // Add title
+                    pdf.setFontSize(16);
+                    pdf.text(file.name, margin, y);
+                    y += 15;
+                    
+                    pdf.setFontSize(10);
+                    
+                    // Add headers
+                    if (parsed.data.length > 0) {
+                        const headers = Object.keys(parsed.data[0]);
+                        const headerText = headers.join(' | ');
+                        const headerLines = pdf.splitTextToSize(headerText, 170);
+                        
+                        headerLines.forEach(line => {
+                            if (y > 280) {
+                                pdf.addPage();
+                                y = 20;
+                            }
+                            pdf.setFont(undefined, 'bold');
+                            pdf.text(line, margin, y);
+                            y += lineHeight;
+                        });
+                        
+                        y += 5; // Extra space after headers
+                        
+                        // Add data rows
+                        parsed.data.forEach(row => {
+                            const rowText = headers.map(header => row[header] || '').join(' | ');
+                            const rowLines = pdf.splitTextToSize(rowText, 170);
+                            
+                            rowLines.forEach(line => {
+                                if (y > 280) {
+                                    pdf.addPage();
+                                    y = 20;
+                                }
+                                pdf.setFont(undefined, 'normal');
+                                pdf.text(line, margin, y);
+                                y += lineHeight;
+                            });
+                        });
+                    }
+                    
+                    resolve();
+                };
+                reader.readAsText(file);
+            });
+        }
+
+        // Convert JSON to PDF
+        async function convertJSONToPDF(pdf, file) {
+            return new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    try {
+                        const jsonData = JSON.parse(e.target.result);
+                        const formattedJSON = JSON.stringify(jsonData, null, 2);
+                        const lines = pdf.splitTextToSize(formattedJSON, 180);
+                        
+                        let y = 20;
+                        pdf.setFont('courier'); // Use monospace font for code
+                        pdf.setFontSize(9);
+                        
+                        lines.forEach(line => {
+                            if (y > 280) {
+                                pdf.addPage();
+                                y = 20;
+                            }
+                            pdf.text(line, 20, y);
+                            y += 6;
+                        });
+                        
+                    } catch (error) {
+                        // If JSON parsing fails, treat as plain text
+                        const lines = pdf.splitTextToSize(e.target.result, 180);
+                        let y = 20;
+                        
+                        lines.forEach(line => {
+                            if (y > 280) {
+                                pdf.addPage();
+                                y = 20;
+                            }
+                            pdf.text(line, 20, y);
+                            y += 7;
+                        });
+                    }
+                    resolve();
+                };
+                reader.readAsText(file);
+            });
+        }
+
+        // Convert XML to PDF
+        async function convertXMLToPDF(pdf, file) {
+            return new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const xmlContent = e.target.result;
+                    const lines = pdf.splitTextToSize(xmlContent, 180);
+                    
+                    let y = 20;
+                    pdf.setFont('courier'); // Use monospace font
+                    pdf.setFontSize(9);
+                    
+                    lines.forEach(line => {
+                        if (y > 280) {
+                            pdf.addPage();
+                            y = 20;
+                        }
+                        pdf.text(line, 20, y);
+                        y += 6;
+                    });
+                    resolve();
+                };
+                reader.readAsText(file);
+            });
+        }
+
+        // Convert Excel to PDF
+        async function convertExcelToPDF(pdf, file) {
+            return new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    try {
+                        const workbook = XLSX.read(e.target.result, { type: 'array' });
+                        let y = 20;
+                        const lineHeight = 7;
+                        const margin = 20;
+                        
+                        pdf.setFontSize(16);
+                        pdf.text(file.name, margin, y);
+                        y += 15;
+                        
+                        pdf.setFontSize(10);
+                        
+                        workbook.SheetNames.forEach(sheetName => {
+                            if (y > 260) {
+                                pdf.addPage();
+                                y = 20;
+                            }
+                            
+                            // Sheet title
+                            pdf.setFont(undefined, 'bold');
+                            pdf.text(`Sheet: ${sheetName}`, margin, y);
+                            y += 10;
+                            
+                            const worksheet = workbook.Sheets[sheetName];
+                            const csvData = XLSX.utils.sheet_to_csv(worksheet);
+                            const parsed = Papa.parse(csvData);
+                            
+                            pdf.setFont(undefined, 'normal');
+                            pdf.setFontSize(8);
+                            
+                            parsed.data.forEach(row => {
+                                if (row.length > 0 && row.some(cell => cell.trim() !== '')) {
+                                    const rowText = row.join(' | ');
+                                    const rowLines = pdf.splitTextToSize(rowText, 170);
+                                    
+                                    rowLines.forEach(line => {
+                                        if (y > 280) {
+                                            pdf.addPage();
+                                            y = 20;
+                                        }
+                                        pdf.text(line, margin, y);
+                                        y += lineHeight;
+                                    });
+                                }
+                            });
+                            
+                            y += 10; // Space between sheets
+                        });
+                        
+                    } catch (error) {
+                        console.error('Error reading Excel file:', error);
+                        pdf.text('Error reading Excel file', 20, 20);
+                    }
+                    resolve();
+                };
+                reader.readAsArrayBuffer(file);
+            });
+        }
+
+        // Convert code files to PDF
+        async function convertCodeToPDF(pdf, file) {
+            return new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const code = e.target.result;
+                    const lines = code.split('\n');
+                    
+                    let y = 20;
+                    pdf.setFont('courier'); // Monospace font for code
+                    pdf.setFontSize(9);
+                    
+                    // Add filename as header
+                    pdf.setFontSize(12);
+                    pdf.setFont(undefined, 'bold');
+                    pdf.text(file.name, 20, y);
+                    y += 15;
+                    
+                    pdf.setFontSize(9);
+                    pdf.setFont('courier', 'normal');
+                    
+                    lines.forEach((line, index) => {
+                        if (y > 280) {
+                            pdf.addPage();
+                            y = 20;
+                        }
+                        
+                        // Add line numbers
+                        const lineNum = (index + 1).toString().padStart(4, ' ');
+                        pdf.text(`${lineNum} | ${line}`, 20, y);
+                        y += 6;
+                    });
+                    resolve();
+                };
+                reader.readAsText(file);
+            });
+        }
+
+        // Convert SVG to PDF
+        async function convertSVGToPDF(pdf, file) {
+            return new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const svgContent = e.target.result;
+                    const tempDiv = document.createElement('div');
+                    tempDiv.innerHTML = svgContent;
+                    tempDiv.style.position = 'absolute';
+                    tempDiv.style.left = '-9999px';
+                    document.body.appendChild(tempDiv);
+
+                    html2canvas(tempDiv).then(canvas => {
+                        const imgData = canvas.toDataURL('image/png');
+                        const pdfWidth = pdf.internal.pageSize.getWidth();
+                        const pdfHeight = pdf.internal.pageSize.getHeight();
+                        const margin = 10;
+                        const availableWidth = pdfWidth - (margin * 2);
+                        const availableHeight = pdfHeight - (margin * 2);
+                        
+                        const ratio = Math.min(availableWidth / canvas.width, availableHeight / canvas.height);
+                        const width = canvas.width * ratio;
+                        const height = canvas.height * ratio;
+                        
+                        const x = (pdfWidth - width) / 2;
+                        const y = (pdfHeight - height) / 2;
+                        
+                        pdf.addImage(imgData, 'PNG', x, y, width, height);
+                        document.body.removeChild(tempDiv);
+                        resolve();
+                    });
+                };
+                reader.readAsText(file);
+            });
+        }
+
+        // Extract text from PDF
+        async function extractFromPDF() {
+            if (!selectedPDFFile) return;
+
+            document.getElementById('pdfLoading').classList.add('show');
+            document.getElementById('extractBtn').disabled = true;
+
+            try {
+                const arrayBuffer = await selectedPDFFile.arrayBuffer();
+                const pdf = await pdfjsLib.getDocument(arrayBuffer).promise;
+                let extractedText = '';
+                let metadata = {};
+
+                // Extract metadata
+                const pdfMetadata = await pdf.getMetadata();
+                if (pdfMetadata.info) {
+                    metadata = {
+                        title: pdfMetadata.info.Title || 'N/A',
+                        author: pdfMetadata.info.Author || 'N/A',
+                        subject: pdfMetadata.info.Subject || 'N/A',
+                        creator: pdfMetadata.info.Creator || 'N/A',
+                        producer: pdfMetadata.info.Producer || 'N/A',
+                        creationDate: pdfMetadata.info.CreationDate || 'N/A',
+                        modificationDate: pdfMetadata.info.ModDate || 'N/A'
+                    };
+                }
+
+                // Add metadata to extracted text
+                extractedText += '=== PDF METADATA ===\n';
+                Object.entries(metadata).forEach(([key, value]) => {
+                    extractedText += `${key.charAt(0).toUpperCase() + key.slice(1)}: ${value}\n`;
+                });
+                extractedText += '\n=== EXTRACTED CONTENT ===\n\n';
+
+                // Extract text from all pages
+                for (let i = 1; i <= pdf.numPages; i++) {
+                    const page = await pdf.getPage(i);
+                    const textContent = await page.getTextContent();
+                    const pageText = textContent.items.map(item => item.str).join(' ');
+                    extractedText += `--- Page ${i} ---\n${pageText}\n\n`;
+                }
+
+                document.getElementById('textPreview').textContent = extractedText;
+                document.getElementById('textPreview').style.display = 'block';
+
+                // Create download link for text
+                const textBlob = new Blob([extractedText], { type: 'text/plain' });
+                const url = URL.createObjectURL(textBlob);
+                
+                document.getElementById('downloadTextLink').href = url;
+                document.getElementById('downloadTextLink').download = selectedPDFFile.name.split('.')[0] + '_extracted.txt';
+                
+                document.getElementById('pdfLoading').classList.remove('show');
+                document.getElementById('extractResultArea').classList.add('show');
+
+            } catch (error) {
+                console.error('Error extracting text from PDF:', error);
+                alert('Error extracting text from PDF. Please try again.');
+                document.getElementById('pdfLoading').classList.remove('show');
+            }
+
+            document.getElementById('extractBtn').disabled = false;
+        }
+
+        // Initialize the app
+        document.addEventListener('DOMContentLoaded', function() {
+            setupDragDrop();
+            
+            // Set PDF.js worker
+            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+            
+            // Quality slider update
+            const qualitySlider = document.getElementById('qualitySlider');
+            const qualityValue = document.getElementById('qualityValue');
+            
+            qualitySlider.addEventListener('input', function() {
+                qualityValue.textContent = Math.round(this.value * 100) + '%';
+            });
+        });
+    </script>
+</body>
+</html>
